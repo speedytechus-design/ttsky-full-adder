@@ -1,5 +1,6 @@
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
+# SPDX-FileCopyrightText: © 2026 Amar Zecevic
 # SPDX-License-Identifier: Apache-2.0
+# cocotb testbench for the 1-bit full adder: checks all 8 rows of the truth table.
 
 import cocotb
 from cocotb.clock import Clock
@@ -23,18 +24,21 @@ async def test_project(dut):
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
 
-    dut._log.info("Test project behavior")
+    dut._log.info("Test project behavior: full truth table")
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+    for a in (0, 1):
+        for b in (0, 1):
+            for cin in (0, 1):
+                # ui_in[0] = A, ui_in[1] = B, ui_in[2] = Cin
+                dut.ui_in.value = a | (b << 1) | (cin << 2)
+                await ClockCycles(dut.clk, 10)
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+                total = a + b + cin
+                exp_sum, exp_cout = total & 1, total >> 1
+                got_sum = int(dut.uo_out.value) & 1
+                got_cout = (int(dut.uo_out.value) >> 1) & 1
+                dut._log.info(f"A={a} B={b} Cin={cin} -> Sum={got_sum} Cout={got_cout}")
+                assert got_sum == exp_sum, f"Sum wrong for A={a} B={b} Cin={cin}"
+                assert got_cout == exp_cout, f"Cout wrong for A={a} B={b} Cin={cin}"
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
-
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+    dut._log.info("All 8 cases passed")
